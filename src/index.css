@@ -66,3 +66,37 @@
     scroll-behavior: auto;
   }
 }
+
+.print-receipt {
+  display: none;
+}
+
+@media print {
+  body.gymflow-print-receipt * {
+    visibility: hidden !important;
+  }
+
+  body.gymflow-print-receipt .print-receipt,
+  body.gymflow-print-receipt .print-receipt * {
+    visibility: visible !important;
+  }
+
+  body.gymflow-print-receipt .print-receipt {
+    display: block !important;
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 9999 !important;
+    width: 100% !important;
+  }
+
+  body:not(.gymflow-print-receipt) aside,
+  body:not(.gymflow-print-receipt) header,
+  body:not(.gymflow-print-receipt) footer {
+    display: none !important;
+  }
+
+  body:not(.gymflow-print-receipt) main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+}
