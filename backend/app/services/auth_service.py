@@ -127,7 +127,7 @@ def rotate_refresh_token(
         select(RefreshToken)
         .options(joinedload(RefreshToken.user).joinedload(User.gym))
         .where(RefreshToken.token_hash == token_hash)
-        .with_for_update()
+        .with_for_update(of=RefreshToken)
     )
     now = datetime.now(UTC)
     expiry = record.expires_at if record is not None else None

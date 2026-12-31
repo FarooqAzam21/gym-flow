@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { loadGymData, saveGymData } from '../services/mockGymService';
+import { emptyGymData } from '../data/emptyGymData';
+import { authService } from '../services/authService';
 import type { GymData } from '../types/gym';
 
 interface GymDataContextValue {
@@ -10,11 +11,31 @@ interface GymDataContextValue {
 const GymDataContext = createContext<GymDataContextValue | null>(null);
 
 export function GymDataProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<GymData>(loadGymData);
+  const [data, setData] = useState<GymData>(emptyGymData);
 
   useEffect(() => {
-    saveGymData(data);
-  }, [data]);
+    let active = true;
+    localStorage.removeItem('gymflow-dashboard-data-v1');
+    void authService.me().then((user) => {
+      if (!active) return;
+      const symbols: Record<string, string> = { PKR: 'Rs.', USD: '$', GBP: '£', EUR: '€', AED: 'د.إ' };
+      setData((current) => ({
+        ...current,
+        settings: {
+          ...current.settings,
+          gymName: user.gym.name,
+          phone: user.gym.phone,
+          email: user.gym.email,
+          address: user.gym.address ?? '',
+          ownerName: user.full_name,
+          ownerEmail: user.email,
+          currency: user.gym.currency,
+          currencySymbol: symbols[user.gym.currency] ?? user.gym.currency,
+        },
+      }));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const value = useMemo(() => ({
     data,

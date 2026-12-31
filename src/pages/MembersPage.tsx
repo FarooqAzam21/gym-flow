@@ -338,7 +338,7 @@ export function MembersPage() {
 
     <Modal open={modalMode === 'add' || modalMode === 'edit'} title={modalMode === 'add' ? 'Add new member' : 'Edit member'} description="Member profile information" onClose={closeModal} onSubmit={(event) => { void handleSave(event); }} submitLabel={modalMode === 'add' ? 'Create member' : 'Save member'} wide>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Full name" name="fullName" required defaultValue={selected?.name} placeholder="e.g. Ayesha Khan" />
+        <Field label="Full name" name="fullName" required defaultValue={selected?.name} placeholder="Member full name" />
         <Field label="Phone number" name="phone" type="tel" required minLength={7} maxLength={20} pattern="[+0-9 ()().-]{7,20}" title="Enter a valid phone number." defaultValue={selected?.phone} placeholder="+92 300 1234567" />
         <Field label="Email address" name="email" type="email" defaultValue={selected?.email} placeholder="name@example.com" />
         <SelectField label="Gender" name="gender" defaultValue={selected?.gender.toLowerCase() ?? ''}><option value="">Not specified</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option><option value="prefer_not_to_say">Prefer not to say</option></SelectField>
@@ -355,7 +355,7 @@ export function MembersPage() {
           <Field label="Total fee" name="totalFee" type="number" min="0" step="100" defaultValue={selected?.totalFee ?? 0} />
           <Field label="Discount" name="discount" type="number" min="0" step="100" defaultValue={selected?.discount ?? 0} />
           <Field label="Initial payment" name="initialPayment" type="number" min="0" step="100" defaultValue={selected?.initialPayment ?? 0} />
-          <div className="flex items-end text-xs text-zinc-500">Membership details remain in mock mode until that module is integrated.</div>
+          <div className="flex items-end text-xs text-zinc-500">Assign a membership after saving this member from the Memberships page.</div>
         </>}
         {formError && <p role="alert" className="text-xs text-rose-300 sm:col-span-2">{formError}</p>}
       </div>

@@ -9,6 +9,7 @@ import { GymFlowLogo } from '../components/GymFlowLogo';
 import { useGymData } from '../hooks/useGymData';
 import { getApiAccessToken } from '../services/api';
 import { notificationService } from '../services/operationsService';
+import { authService } from '../services/authService';
 import type { ApiNotification } from '../types/gym';
 
 const navigation: { label: string; to: string; icon: LucideIcon; group?: string }[] = [
@@ -103,7 +104,7 @@ export function DashboardLayout() {
               <p className="truncate text-sm font-medium text-zinc-200">{ownerName}</p>
               <p className="text-[11px] text-zinc-500">Gym Owner</p>
             </div>
-            <button onClick={() => navigate('/')} title="Log out" className="rounded-lg p-2 text-zinc-500 transition hover:bg-rose-400/10 hover:text-rose-300"><LogOut size={16} /></button>
+            <button onClick={() => { void authService.logout().catch(() => {}).finally(() => navigate('/', { replace: true })); }} title="Log out" className="rounded-lg p-2 text-zinc-500 transition hover:bg-rose-400/10 hover:text-rose-300"><LogOut size={16} /></button>
           </div>
         </div>
       </aside>

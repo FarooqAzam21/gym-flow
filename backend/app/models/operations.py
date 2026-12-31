@@ -104,6 +104,10 @@ class GymExpense(Base):
             "payment_method IN ('cash', 'bank_transfer', 'card', 'online', 'cheque', 'other')",
             name="ck_expense_payment_method",
         ),
+        ForeignKeyConstraint(
+            ["gym_id", "created_by"], ["users.gym_id", "users.id"],
+            ondelete="RESTRICT", name="fk_expense_gym_creator",
+        ),
         UniqueConstraint("gym_id", "reference_number", name="uq_expense_gym_reference"),
         Index("ix_expense_gym_date", "gym_id", "expense_date"),
         Index("ix_expense_gym_category", "gym_id", "category"),
@@ -135,6 +139,10 @@ class PayrollPeriod(Base):
     __table_args__ = (
         CheckConstraint("status IN ('draft', 'approved', 'paid', 'cancelled')", name="ck_payroll_period_status"),
         CheckConstraint("end_date >= start_date", name="ck_payroll_period_dates"),
+        ForeignKeyConstraint(
+            ["gym_id", "created_by"], ["users.gym_id", "users.id"],
+            ondelete="RESTRICT", name="fk_payroll_gym_creator",
+        ),
         UniqueConstraint("gym_id", "start_date", "end_date", name="uq_payroll_gym_period"),
         Index("uq_payroll_gym_id_id", "gym_id", "id", unique=True),
         Index("ix_payroll_gym_status", "gym_id", "status"),
@@ -188,6 +196,10 @@ class Notification(Base):
     __tablename__ = "notifications"
     __table_args__ = (
         UniqueConstraint("gym_id", "idempotency_key", name="uq_notifications_gym_idempotency"),
+        ForeignKeyConstraint(
+            ["gym_id", "recipient_user_id"], ["users.gym_id", "users.id"],
+            ondelete="CASCADE", name="fk_notification_gym_recipient",
+        ),
         Index("ix_notifications_gym_recipient_created", "gym_id", "recipient_user_id", "created_at"),
         Index("ix_notifications_gym_read", "gym_id", "read_at"),
     )
@@ -196,7 +208,7 @@ class Notification(Base):
     recipient_user_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True))
     notification_type: Mapped[str] = mapped_column(String(32), nullable=False)
     title: Mapped[str] = mapped_column(String(160), nullable=False)
-    message: Mapped[str] = mapped_column(Text, nullable=False)
+    message: Mapped[str | None] = mapped_column(Text)
     related_entity_type: Mapped[str | None] = mapped_column(String(32))
     related_entity_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True))
     idempotency_key: Mapped[str] = mapped_column(String(160), nullable=False)

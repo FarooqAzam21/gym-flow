@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { CheckCircle2, X } from 'lucide-react';
 import { ModalMode } from '../data/gymflowData';
+import { authService } from '../services/authService';
 import { GymFlowLogo } from './GymFlowLogo';
 
 interface AccessModalProps {
@@ -8,14 +9,18 @@ interface AccessModalProps {
   selectedPlan?: string | null;
   onClose: () => void;
   onSwitchMode: (mode: ModalMode) => void;
+  onAuthenticated: () => void;
 }
 
-export function AccessModal({ mode, selectedPlan, onClose, onSwitchMode }: AccessModalProps) {
+export function AccessModal({ mode, selectedPlan, onClose, onSwitchMode, onAuthenticated }: AccessModalProps) {
   const [ownerName, setOwnerName] = useState('');
   const [gymName, setGymName] = useState('');
+  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
@@ -34,19 +39,56 @@ export function AccessModal({ mode, selectedPlan, onClose, onSwitchMode }: Acces
 
   if (!mode) return null;
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       setError('Please enter a valid email address.');
       return;
     }
-    if ((mode === 'get-started' || mode === 'contact') && !ownerName.trim()) {
+    if (mode === 'get-started' && (!ownerName.trim() || !gymName.trim() || !phone.trim())) {
+      setError('Enter your name, gym name, and phone number.');
+      return;
+    }
+    if (mode === 'get-started' && (ownerName.trim().length < 2 || ownerName.trim().length > 120 || gymName.trim().length < 2 || gymName.trim().length > 120)) {
+      setError('Your name and gym name must be between 2 and 120 characters.');
+      return;
+    }
+    if (mode === 'get-started' && (phone.trim().length < 7 || phone.trim().length > 40)) {
+      setError('Enter a phone number between 7 and 40 characters.');
+      return;
+    }
+    if ((mode === 'get-started' || mode === 'login') && (password.length < (mode === 'get-started' ? 12 : 1) || password.length > 128)) {
+      setError(mode === 'get-started' ? 'Choose a password between 12 and 128 characters.' : 'Enter your password.');
+      return;
+    }
+    if (mode === 'contact' && !ownerName.trim()) {
       setError('Please enter your name.');
       return;
     }
     setError('');
-    setSubmitted(true);
+    setLoading(true);
+    try {
+      if (mode === 'get-started') {
+        await authService.register({
+          gym_name: gymName.trim(),
+          owner_full_name: ownerName.trim(),
+          email: trimmedEmail,
+          phone: phone.trim(),
+          password,
+        });
+        onAuthenticated();
+      } else if (mode === 'login') {
+        await authService.login({ email: trimmedEmail, password });
+        onAuthenticated();
+      } else {
+        setSubmitted(true);
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to connect. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -75,12 +117,12 @@ export function AccessModal({ mode, selectedPlan, onClose, onSwitchMode }: Acces
         {mode === 'get-started' && (
           <>
             <h2 id="modal-title" className="mt-5 font-display text-xl font-bold text-white">
-              {selectedPlan ? `Request ${selectedPlan} Access` : 'Start Managing Your Gym'}
+              Create your GymFlow workspace
             </h2>
             <p className="mt-1.5 text-sm text-zinc-400">
-              GymFlow is rolling out to fitness businesses. Leave your details to reserve early
-              access and onboarding.
+              Create your gym workspace and start managing your members.
             </p>
+            {selectedPlan && <p className="mt-2 text-xs text-zinc-500">Selected plan: {selectedPlan}. Subscription billing is not configured in this MVP.</p>}
 
             {submitted ? (
               <div className="mt-6 rounded-xl border border-[#A3E635]/30 bg-[#141A12] p-5">
@@ -109,7 +151,7 @@ export function AccessModal({ mode, selectedPlan, onClose, onSwitchMode }: Acces
               <form onSubmit={handleSubmit} className="mt-5 space-y-4" noValidate>
                 <div>
                   <label htmlFor="gf-owner" className="block text-xs font-medium text-zinc-300">
-                    Your Name
+                    Owner Name
                   </label>
                   <input
                     id="gf-owner"
@@ -117,6 +159,23 @@ export function AccessModal({ mode, selectedPlan, onClose, onSwitchMode }: Acces
                     value={ownerName}
                     onChange={(e) => setOwnerName(e.target.value)}
                     placeholder="e.g. Tariq Mahmood"
+                    className="mt-1.5 w-full rounded-lg border border-white/12 bg-[#16181D] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-[#A3E635] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="gf-phone" className="block text-xs font-medium text-zinc-300">
+                    Phone Number
+                  </label>
+                  <input
+                    id="gf-phone"
+                    type="tel"
+                    required
+                    minLength={7}
+                    maxLength={40}
+                    autoComplete="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+92 300 1234567"
                     className="mt-1.5 w-full rounded-lg border border-white/12 bg-[#16181D] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-[#A3E635] focus:outline-none"
                   />
                 </div>
@@ -140,10 +199,28 @@ export function AccessModal({ mode, selectedPlan, onClose, onSwitchMode }: Acces
                   <input
                     id="gf-email"
                     type="email"
+                    required
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="owner@yourgym.com"
                     className="mt-1.5 w-full rounded-lg border border-white/12 bg-[#16181D] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-[#A3E635] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="gf-password" className="block text-xs font-medium text-zinc-300">
+                    Password (at least 12 characters)
+                  </label>
+                  <input
+                    id="gf-password"
+                    type="password"
+                    required
+                    minLength={12}
+                    maxLength={128}
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="mt-1.5 w-full rounded-lg border border-white/12 bg-[#16181D] px-3.5 py-2.5 text-sm text-white focus:border-[#A3E635] focus:outline-none"
                   />
                 </div>
 
@@ -151,9 +228,10 @@ export function AccessModal({ mode, selectedPlan, onClose, onSwitchMode }: Acces
 
                 <button
                   type="submit"
+                  disabled={loading}
                   className="min-h-[44px] w-full rounded-lg bg-[#A3E635] px-4 text-sm font-semibold text-[#09090B] hover:bg-[#b5f24b] transition-colors"
                 >
-                  Reserve Early Access
+                  {loading ? 'Creating Workspace…' : 'Create Gym Workspace'}
                 </button>
               </form>
             )}
@@ -166,8 +244,7 @@ export function AccessModal({ mode, selectedPlan, onClose, onSwitchMode }: Acces
               Workspace Sign In
             </h2>
             <p className="mt-1.5 text-sm text-zinc-400">
-              Owner and staff portals are launching alongside our full platform release. Enter your
-              email to receive your workspace activation link once live.
+              Sign in to your GymFlow workspace.
             </p>
 
             {submitted ? (
@@ -184,10 +261,26 @@ export function AccessModal({ mode, selectedPlan, onClose, onSwitchMode }: Acces
                   <input
                     id="gf-login-email"
                     type="email"
+                    required
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="owner@yourgym.com"
                     className="mt-1.5 w-full rounded-lg border border-white/12 bg-[#16181D] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-[#A3E635] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="gf-login-password" className="block text-xs font-medium text-zinc-300">
+                    Password
+                  </label>
+                  <input
+                    id="gf-login-password"
+                    type="password"
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="mt-1.5 w-full rounded-lg border border-white/12 bg-[#16181D] px-3.5 py-2.5 text-sm text-white focus:border-[#A3E635] focus:outline-none"
                   />
                 </div>
 
@@ -195,9 +288,10 @@ export function AccessModal({ mode, selectedPlan, onClose, onSwitchMode }: Acces
 
                 <button
                   type="submit"
+                  disabled={loading}
                   className="min-h-[44px] w-full rounded-lg bg-[#A3E635] px-4 text-sm font-semibold text-[#09090B] hover:bg-[#b5f24b] transition-colors"
                 >
-                  Notify Me at Launch
+                  {loading ? 'Signing In…' : 'Sign In'}
                 </button>
               </form>
             )}
@@ -209,7 +303,7 @@ export function AccessModal({ mode, selectedPlan, onClose, onSwitchMode }: Acces
                 onClick={() => onSwitchMode('get-started')}
                 className="font-medium text-[#A3E635] hover:underline"
               >
-                Request early access
+                Create a workspace
               </button>
             </p>
           </>
@@ -321,13 +415,12 @@ export function AccessModal({ mode, selectedPlan, onClose, onSwitchMode }: Acces
               Terms of Service
             </h2>
             <p className="text-zinc-400">
-              GymFlow is currently presenting its public product overview ahead of full platform
-              availability. Displayed dashboard figures and member tables are illustrative sample
-              previews.
+              Use GymFlow only with information you are authorized to manage. Gym owners are
+              responsible for the accuracy of the records entered by their staff.
             </p>
             <p className="text-zinc-400">
-              Final subscription terms and service-level agreements will be provided prior to
-              workspace activation.
+              Member information and financial records should be handled according to your
+              organization&apos;s privacy and recordkeeping requirements.
             </p>
           </div>
         )}

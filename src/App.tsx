@@ -3,10 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense, useState } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { AccessModal } from './components/AccessModal';
-import { DashboardPreviewSection } from './components/DashboardPreviewSection';
 import { FaqSection } from './components/FaqSection';
 import { FeaturesSection } from './components/FeaturesSection';
 import { FinalCtaSection } from './components/FinalCtaSection';
@@ -20,6 +19,8 @@ import { TrustStrip } from './components/TrustStrip';
 import { ModalMode } from './data/gymflowData';
 import { GymDataProvider } from './hooks/useGymData';
 import { DashboardLayout } from './layouts/DashboardLayout';
+import { authService } from './services/authService';
+import { getApiAccessToken } from './services/api';
 
 const DashboardHome = lazy(() => import('./pages/DashboardHome').then((module) => ({ default: module.DashboardHome })));
 const MembersPage = lazy(() => import('./pages/MembersPage').then((module) => ({ default: module.MembersPage })));
@@ -37,7 +38,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<MarketingLanding />} />
-      <Route path="/dashboard" element={<GymDataProvider><Suspense fallback={<div className="grid min-h-48 place-items-center text-sm text-zinc-500">Loading workspace…</div>}><DashboardLayout /></Suspense></GymDataProvider>}>
+      <Route path="/dashboard" element={<AuthenticatedDashboard />}>
         <Route index element={<DashboardHome />} />
         <Route path="members" element={<MembersPage />} />
         <Route path="plans" element={<PlansPage />} />
@@ -55,7 +56,33 @@ export default function App() {
   );
 }
 
+function AuthenticatedDashboard() {
+  const [authState, setAuthState] = useState<'checking' | 'ready' | 'signed-out'>(
+    getApiAccessToken() ? 'ready' : 'checking',
+  );
+
+  useEffect(() => {
+    if (getApiAccessToken()) {
+      setAuthState('ready');
+      return;
+    }
+    let active = true;
+    void authService.refresh()
+      .then(() => { if (active) setAuthState('ready'); })
+      .catch(() => { if (active) setAuthState('signed-out'); });
+    return () => { active = false; };
+  }, []);
+
+  if (authState === 'checking') {
+    return <div className="grid min-h-screen place-items-center bg-[#0b0c0f] text-sm text-zinc-400">Checking workspace session…</div>;
+  }
+  if (authState === 'signed-out') return <Navigate to="/" replace />;
+
+  return <GymDataProvider><Suspense fallback={<div className="grid min-h-48 place-items-center text-sm text-zinc-500">Loading workspace…</div>}><DashboardLayout /></Suspense></GymDataProvider>;
+}
+
 function MarketingLanding() {
+  const navigate = useNavigate();
   const [modalMode, setModalMode] = useState<ModalMode>(null);
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
 
@@ -78,9 +105,8 @@ function MarketingLanding() {
         <TrustStrip />
         <ProblemSolutionSection />
         <FeaturesSection />
-        <DashboardPreviewSection />
         <HowItWorksSection />
-        <PricingSection onSelectPlan={(mode, plan) => handleOpenModal(mode, plan)} />
+        <PricingSection onSelectPlan={(mode) => handleOpenModal(mode)} />
         <FaqSection />
         <FinalCtaSection onOpenModal={(mode) => handleOpenModal(mode)} />
       </main>
@@ -92,6 +118,10 @@ function MarketingLanding() {
         selectedPlan={selectedPlan}
         onClose={handleCloseModal}
         onSwitchMode={(mode) => handleOpenModal(mode)}
+        onAuthenticated={() => {
+          handleCloseModal();
+          navigate('/dashboard', { replace: true });
+        }}
       />
     </div>
   );

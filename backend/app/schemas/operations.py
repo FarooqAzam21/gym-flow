@@ -281,7 +281,7 @@ class NotificationResponse(BaseModel):
     recipient_user_id: UUID | None
     notification_type: str
     title: str
-    message: str
+    message: str | None
     related_entity_type: str | None
     related_entity_id: UUID | None
     idempotency_key: str
